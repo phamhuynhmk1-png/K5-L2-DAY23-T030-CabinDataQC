@@ -190,7 +190,73 @@ def todo6_bai2_mat_na(L):
     - hai mặt nạ trùng nhau > 30% diện tích mặt nạ nhỏ hơn.
     Gợi ý: vẽ polygon ra ảnh nhị phân bằng PIL.ImageDraw.polygon rồi so pixel (numpy).
     """
-    pass
+    from PIL import Image, ImageDraw
+    import numpy as np
+
+    ten = L["ten_lop"]
+    img_size = {im["id"]: (im["width"], im["height"]) for im in L["coco"].get("images", [])}
+
+    def ve_mask(seg, w, h):
+        m = Image.new("L", (w, h), 0)
+        d = ImageDraw.Draw(m)
+        if isinstance(seg, list):
+            for poly in seg:
+                if isinstance(poly, list) and len(poly) >= 6:
+                    pts = [(poly[i], poly[i + 1]) for i in range(0, len(poly) - 1, 2)]
+                    d.polygon(pts, outline=1, fill=1)
+        return np.array(m, dtype=bool)
+
+    for img, anns in L["anh"].items():
+        w, h = img_size.get(img, (1280, 720))
+        persons = [a for a in anns if ten[a["category_id"]] == "person"]
+        belts = [a for a in anns if ten[a["category_id"]] == "seatbelt"]
+
+        diag_seats = {
+            b.get("attributes", {}).get("seat")
+            for b in belts
+            if b.get("attributes", {}).get("part") == "diagonal"
+        }
+        for p in persons:
+            at = p.get("attributes", {})
+            if (at.get("belt") == "fastened" and at.get("seat") not in diag_seats
+                    and not at.get("occluded")):
+                flag("oms", img, f"ann={p['id']}", "thieu_mat_na", "cao", "Bài 2",
+                     f"ghế {at.get('seat')} belt=fastened thiếu mặt nạ diagonal")
+
+        masks = [(b, ve_mask(b.get("segmentation", []), w, h)) for b in belts]
+
+        for b, m in masks:
+            if b.get("attributes", {}).get("part") != "diagonal":
+                continue
+            seat_b = b.get("attributes", {}).get("seat")
+            for p in persons:
+                if seat_b and p.get("attributes", {}).get("seat") != seat_b:
+                    continue
+                pose = L["pose"].get(p["id"], {})
+                for pt in (10, 11):
+                    r = pose.get(pt)
+                    if not r or r.get("occluded") != "0" or r.get("outside") != "0":
+                        continue
+                    x, y = int(round(float(r["x"]))), int(round(float(r["y"])))
+                    if 0 <= x < w and 0 <= y < h and m[y, x]:
+                        flag("oms", img, f"ann={b['id']};{p['id']}", "mat_na_phu_tay", "cao", "Bài 2",
+                             f"cổ tay {pt} nằm trong mặt nạ")
+
+        for i in range(len(masks)):
+            b1, m1 = masks[i]
+            a1 = int(m1.sum())
+            if a1 == 0:
+                continue
+            for j in range(i + 1, len(masks)):
+                b2, m2 = masks[j]
+                a2 = int(m2.sum())
+                if a2 == 0:
+                    continue
+                inter = int(np.logical_and(m1, m2).sum())
+                ty_le = inter / min(a1, a2)
+                if ty_le > 0.30:
+                    flag("oms", img, f"ann={b1['id']};{b2['id']}", "mat_na_trung", "cao", "Bài 2",
+                         f"trùng {ty_le:.0%}")
 
 def todo7_bai4_pose(L):
     """TODO-7 (Bài 4, pose 17 điểm, L = trái ảnh = số lẻ).
