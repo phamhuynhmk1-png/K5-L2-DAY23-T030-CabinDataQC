@@ -269,7 +269,39 @@ def todo5_bai3_cau_truc(L):
       longmaytrai (0–4) nhỏ hơn longmayphai (5–9).
     Gộp các frame liền nhau bằng gop_frame() để báo theo đoạn.
     """
-    pass
+    cac_frame = defaultdict(lambda: defaultdict(list))   # (clip, quy_tac, khoa) -> list frame
+    def tb_x(diem, ids):
+        xs = [diem[i][0] for i in ids if i in diem]
+        return sum(xs) / len(xs) if xs else None
+    for (clip, fr), rows in L["diem"].items():
+        # trùng Point ID trong cùng group
+        dem = Counter((r["group"], int(r["point_id"])) for r in rows)
+        for (g, pid), n in dem.items():
+            if n > 1:
+                cac_frame[(clip, "trung_point_id")][f"group {g} point {pid}"].append(fr)
+        # skeleton thiếu hẳn
+        co = {r["skeleton"] for r in rows}
+        for sk in SKELETON:
+            if sk not in co:
+                cac_frame[(clip, "thieu_skeleton")][sk].append(fr)
+        # vừa Occluded vừa Outside
+        for r in rows:
+            if r["occluded"] == "1" and r["outside"] == "1":
+                cac_frame[(clip, "occ_va_out")][f"điểm {r['point_id']}"].append(fr)
+        # trái/phải theo ảnh
+        d = diem_dung_duoc(L, clip, fr)
+        for trai, phai in (("mattrai", "matphai"), ("longmaytrai", "longmayphai")):
+            xt, xp = tb_x(d, SKELETON[trai]), tb_x(d, SKELETON[phai])
+            if xt is not None and xp is not None and xt >= xp:
+                cac_frame[(clip, "dao_trai_phai")][f"{trai}/{phai}"].append(fr)
+    # gộp: dao_trai_phai của mắt và lông mày báo chung một đoạn
+    for (clip, qt), theo_khoa in sorted(cac_frame.items()):
+        if qt == "dao_trai_phai":
+            frs = [f for v in theo_khoa.values() for f in v]
+            theo_khoa = {"/".join(sorted(theo_khoa)): frs}
+        for khoa, frs in theo_khoa.items():
+            for a, b in gop_frame(frs):
+                flag("dms", clip, f"{a}-{b}", qt, "cao", "Bài 3", f"{khoa} ({b - a + 1} frame)")
 
 def todo6_bai2_mat_na(L):
     """TODO-6 (Bài 2, mặt nạ dây an toàn; category 'seatbelt', attributes part/seat).
@@ -287,7 +319,35 @@ def todo7_bai4_pose(L):
     - dưới 6 điểm Visible mà scope khác UNCERTAIN_SCOPE (khi còn mốc đầu 1–5);
     - L/R theo ảnh: x(7) < x(6) và x(13) < x(12). KHÔNG kiểm cổ tay: khoanh tay là hợp lệ.
     """
-    pass
+    ten = L["ten_lop"]
+    def thay(r):
+        return r is not None and r["x"] != "" and r["occluded"] == "0" and r["outside"] == "0"
+    for img, anns in sorted(L["anh"].items()):
+        for a in anns:
+            if ten[a["category_id"]] != "person":
+                continue
+            vt = f"ann={a['id']}"
+            P = L["pose"].get(a["id"])
+            if not P:
+                flag("oms", img, vt, "thieu_pose", "cao", "Bài 4", "person không có skeleton pose")
+                continue
+            hai = [k for k, r in sorted(P.items()) if r["occluded"] == "1" and r["outside"] == "1"]
+            if hai:
+                flag("oms", img, vt, "pose_occ_out", "cao", "Bài 4",
+                     "điểm vừa Occluded vừa Outside: " + ",".join(map(str, hai)))
+            so_thay = sum(1 for r in P.values() if thay(r))
+            con_dau = any(thay(P.get(k)) for k in MOC_DAU)
+            scope = {(r.get("scope") or "").strip() for r in P.values()} - {""}
+            if so_thay < NGUONG_POSE_VISIBLE and con_dau and "UNCERTAIN_SCOPE" not in scope:
+                flag("oms", img, vt, "pose_thieu_scope", "cao", "Bài 4",
+                     f"{so_thay}/17 điểm Visible mà không ghi UNCERTAIN_SCOPE")
+            dao = []
+            for r_, l_ in ((6, 7), (12, 13)):
+                if thay(P.get(r_)) and thay(P.get(l_)) and float(P[l_]["x"]) >= float(P[r_]["x"]):
+                    dao.append(f"x({l_})>=x({r_})")
+            if dao:
+                flag("oms", img, vt, "pose_dao_lr", "cao", "Bài 4",
+                     "L/R đảo theo ảnh: " + ", ".join(dao))
 
 # =====================================================================
 # TUỲ CHỌN (+)
@@ -337,7 +397,52 @@ def tuychon_oms_nang_cao(L):
 def tuychon_bai3_vi_tri(L):
     """(+) điểm ngoài hộp mặt; skeleton nhảy > 10% bề rộng mặt giữa hai frame;
     thứ tự dọc mắt < mũi < miệng (mức thấp: mặt ngửa với camera táp-lô là hợp lệ)."""
-    pass
+    ngoai, nhay, doc = defaultdict(lambda: defaultdict(list)), defaultdict(lambda: defaultdict(list)), defaultdict(list)
+    def tam(d, ids):
+        ps = [d[i] for i in ids if i in d]
+        return (sum(p[0] for p in ps) / len(ps), sum(p[1] for p in ps) / len(ps)) if ps else None
+    for clip, rows in L["frames"].items():
+        hop = {int(r["frame"]): tuple(float(r[k]) for k in ("face_x1", "face_y1", "face_x2", "face_y2"))
+               for r in rows if r["face_x1"] != ""}
+        D = {f: diem_dung_duoc(L, clip, f) for f in hop}
+        for f, (x1, y1, x2, y2) in hop.items():
+            d = D[f]
+            # điểm ngoài hộp mặt (điểm không Outside mà toạ độ nằm ngoài hộp)
+            for pid, (x, y) in d.items():
+                if not (x1 <= x <= x2 and y1 <= y <= y2):
+                    ngoai[clip][f"điểm {pid}"].append(f)
+            # nhảy điểm: skeleton ở frame f lệch khỏi trung bình hai frame kề > 10% bề rộng mặt
+            if f - 1 in D and f + 1 in D:
+                w = x2 - x1
+                for sk, ids in SKELETON.items():
+                    ids = [i for i in ids if i in d and i in D[f - 1] and i in D[f + 1]]
+                    if not ids:
+                        continue
+                    # trung vị: một điểm lạc (đã có diem_ngoai_hop) không kéo cả skeleton
+                    lech = statistics.median(math.hypot(d[i][0] - (D[f-1][i][0] + D[f+1][i][0]) / 2,
+                                                        d[i][1] - (D[f-1][i][1] + D[f+1][i][1]) / 2) for i in ids)
+                    # hai frame kề phải gần nhau: nếu không, đó là ranh giới đoạn (vd. đảo trái/phải), không phải nhảy
+                    ke = statistics.median(math.hypot(D[f-1][i][0] - D[f+1][i][0], D[f-1][i][1] - D[f+1][i][1]) for i in ids)
+                    if w > 0 and lech > 0.1 * w and ke <= 0.1 * w:
+                        nhay[clip][sk].append(f)
+            # thứ tự dọc: mắt < mũi < miệng (y tăng xuống dưới)
+            mat = tam(d, SKELETON["mattrai"] + SKELETON["matphai"])
+            mui = tam(d, SKELETON["songmui"])
+            mieng = tam(d, SKELETON["moingoai"])
+            if mat and mui and mieng and not (mat[1] < mui[1] < mieng[1]):
+                doc[clip].append(f)
+    for clip, kh in sorted(ngoai.items()):
+        for k, frs in kh.items():
+            for a, b in gop_frame(frs):
+                flag("dms", clip, f"{a}-{b}", "diem_ngoai_hop", "tb", "Bài 3", f"{k} nằm ngoài hộp mặt")
+    for clip, kh in sorted(nhay.items()):
+        for k, frs in kh.items():
+            for a, b in gop_frame(frs):
+                flag("dms", clip, f"{a}-{b}", "nhay_diem", "tb", "Bài 3", f"{k} nhảy >10% bề rộng mặt")
+    for clip, frs in sorted(doc.items()):
+        for a, b in gop_frame(frs):
+            flag("dms", clip, f"{a}-{b}", "thu_tu_doc", "thap", "Bài 3",
+                 "thứ tự dọc mắt<mũi<miệng không giữ (mặt ngửa có thể hợp lệ)")
 
 # =====================================================================
 def main():
