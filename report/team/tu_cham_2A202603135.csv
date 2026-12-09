@@ -3,5 +3,5 @@ nhom_ky_nang,buoi,diem_1_den_3,bang_chung (1 câu),viec_cu_the_truoc_Day24
 Synthetic & domain gap,Day 17–18,3,,
 Pipeline & active learning,Day 19,3,,
 Road elements & SVM,Day 20,3,,
-Gán nhãn DMS & OMS,Day 21–22,3,,
+Gán nhãn DMS & OMS,Day 21–22,3,"Áp dụng guideline Day 21–22 để xác nhận 7 cờ OMS mức cao bằng ảnh (I-OMS-01…07), phát hiện ann=51 bị gán nhầm age=child thay vì trẻ ngồi ghế lái.","Ôn lại quy ước seat theo so_do_ghe.json của từng lô vì camera Day 23 đảo vị trí S1, S3 so với Day 22."
 "Cabin: thu, đồng ý, script QC",Day 23,3,"Viết todo1_hoso_phieu và todo2_hoso_chia_tap_ma_tran, nâng recall bắt buộc trên CAB-L01 lên 100% (26/26), precision 96,3%; xác nhận 12 issue hồ sơ và 7 issue OMS mức cao.","Bổ sung bước đối chiếu ngẫu nhiên phiếu gốc với ngày quay để bắt phiếu ký sau ngày quay mà script chưa thấy được."
