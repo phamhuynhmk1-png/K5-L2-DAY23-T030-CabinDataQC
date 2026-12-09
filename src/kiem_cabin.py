@@ -458,7 +458,62 @@ def tuychon_oms_nang_cao(L):
     """(+) seat theo hông (trung điểm pose 12–13 nằm trong vùng ghế nào, so_do_ghe.json);
     belt=fastened mà hai vai không Visible; person nằm trong box child_seat nhưng khác seat;
     child_seat không có trẻ -> ứng viên 'ghế trống hay thiếu nhãn trẻ' (mức thấp, phải mở ảnh)."""
-    pass
+    ten = L["ten_lop"]
+    vung = L.get("vung_ghe", {})
+
+    def ghe_chua(x, y):
+        for seat, (x1, y1, x2, y2) in vung.items():
+            if x1 <= x <= x2 and y1 <= y <= y2:
+                return seat
+        return None
+
+    def diem_visible(r):
+        return (r is not None and r.get("x") not in ("", None) and r.get("y") not in ("", None)
+                and r.get("occluded") == "0" and r.get("outside") == "0")
+
+    def tam_bbox(a):
+        x, y, w, h = a.get("bbox", [0, 0, 0, 0])
+        return x + w / 2, y + h / 2
+
+    for img, anns in L["anh"].items():
+        persons = [a for a in anns if ten[a["category_id"]] == "person"]
+        child_seats = [a for a in anns if ten[a["category_id"]] == "child_seat"]
+
+        for p in persons:
+            at = p.get("attributes", {})
+            pose = L["pose"].get(p["id"], {})
+            r12, r13 = pose.get(12), pose.get(13)
+            if diem_visible(r12) and diem_visible(r13):
+                cx = (float(r12["x"]) + float(r13["x"])) / 2
+                cy = (float(r12["y"]) + float(r13["y"])) / 2
+                g = ghe_chua(cx, cy)
+                if g and at.get("seat") and g != at.get("seat"):
+                    flag("oms", img, f"ann={p['id']}", "seat_theo_hong", "tb", "Bài 1",
+                         f"hông ở {g} nhưng seat={at.get('seat')}")
+
+            if at.get("belt") == "fastened":
+                r6, r7 = pose.get(6), pose.get(7)
+                if not diem_visible(r6) and not diem_visible(r7):
+                    flag("oms", img, f"ann={p['id']}", "belt_khong_can_cu", "tb", "Bài 1",
+                         "belt=fastened nhưng 2 vai không Visible")
+
+        for cs in child_seats:
+            cs_seat = cs.get("attributes", {}).get("seat")
+            bx, by, bw, bh = cs.get("bbox", [0, 0, 0, 0])
+            for p in persons:
+                px, py = tam_bbox(p)
+                if bx <= px <= bx + bw and by <= py <= by + bh:
+                    p_seat = p.get("attributes", {}).get("seat")
+                    if p_seat and cs_seat and p_seat != cs_seat:
+                        flag("oms", img, f"ann={p['id']};{cs['id']}", "ghe_tre_lech", "cao", "Bài 1",
+                             f"person seat={p_seat} nằm trong child_seat seat={cs_seat}")
+
+            if cs_seat and not any(
+                p.get("attributes", {}).get("seat") == cs_seat and p.get("attributes", {}).get("age") == "child"
+                for p in persons
+            ):
+                flag("oms", img, f"ann={cs['id']}", "ghe_tre_khong_tre", "thap", "Bài 1",
+                     f"child_seat ghế {cs_seat} không có nhãn trẻ cùng seat (ứng viên)")
 
 def tuychon_bai3_vi_tri(L):
     """(+) điểm ngoài hộp mặt; skeleton nhảy > 10% bề rộng mặt giữa hai frame;
