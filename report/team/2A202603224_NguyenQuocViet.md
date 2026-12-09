@@ -16,7 +16,9 @@
 - `ghe_tre_khong_tre` ở mức `thap` có gắn cờ 1 ca ghế trẻ em trống thật (`CAB-L01-029`) — đúng thiết kế xuất ứng viên để người kiểm mở ảnh xác nhận.
 
 **Xác nhận cờ trên CAB-B01:**
-- *(Chờ cập nhật sau khi chạy `lo/CAB-B01`, mở ảnh bằng `src/xem.py` và điền `ket-qua/issue_list.csv` + `ket-qua/issue/`)*
+- Đã kiểm tra và xác nhận 7 cờ OMS mức `cao` của Bài 1 và mặt nạ Bài 2: `I-OMS-01` đến `I-OMS-07` trong `ket-qua/issue_list.csv`, ảnh đối chiếu ở `ket-qua/issue/`.
+- Cả 7 cờ đều là lỗi thật, trong đó có 3 ca **cờ đúng nhưng sửa khác chỗ**: `I-OMS-01` (sửa `seat` của `ann=18` từ S5 thành S4), `I-OMS-02` (ảnh 9: người lớn ở S1 cầm vô-lăng bị gán nhầm `age=child`, sửa thành `adult`), `I-OMS-04` (sửa `seat` của trẻ `ann=107` từ S5 thành S4 theo `child_seat`).
+- Đã đọc và thống nhất với Ô 4 trong `report/team/group_report.md` (quyết định **HOLD**).
 
 ## Điều rút ra
 
