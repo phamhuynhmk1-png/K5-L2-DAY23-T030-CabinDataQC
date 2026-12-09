@@ -140,7 +140,38 @@ def todo1_hoso_phieu(L):
       nguoi_tick = nguoi_tham_gia (tự nguyện), trang_thai khác da_rut.
     Gợi ý: báo theo từng file của manifest, doi_tuong = tên file.
     """
-    pass
+    O_TICK = ("muc_dich", "du_lieu", "thoi_han", "rut_lai", "lien_he", "don_vi")
+    for r in L["manifest"]:
+        # Lớp 0: chỉ người thật mới cần phiếu (synth không có người thật -> bỏ qua)
+        if r["source"] != "real":
+            continue
+        f, cid = r["file"], r["consent_id"].strip()
+        # Lớp 1: không ghi mã phiếu (ghi chú "đã đồng ý" không thay được phiếu)
+        if not cid:
+            flag("hoso", f, "consent_id", "thieu_phieu", "cao", "Ô 2",
+                 f"{r['person_id']} là người thật nhưng consent_id trống")
+            continue
+        # Lớp 2: mã phiếu không có trong phieu_dong_y.csv
+        p = L["phieu"].get(cid)
+        if p is None:
+            flag("hoso", f, "consent_id", "phieu_khong_ton_tai", "cao", "Ô 2",
+                 f"{cid} không có trong phieu_dong_y.csv")
+            continue
+        # Lớp 3: phiếu của người khác
+        if p["person_id"] != r["person_id"]:
+            flag("hoso", f, "consent_id", "phieu_sai_nguoi", "cao", "Ô 2",
+                 f"{cid} thuộc {p['person_id']}, clip là {r['person_id']}")
+            continue
+        # Lớp 4: nội dung phiếu không hợp lệ
+        ly_do = [o for o in O_TICK if p[o].strip() != "1"]
+        ly_do = ["thiếu tick " + ",".join(ly_do)] if ly_do else []
+        if p["nguoi_tick"] != "nguoi_tham_gia":
+            ly_do.append(f"người tick = {p['nguoi_tick']}")
+        if p["trang_thai"] == "da_rut":
+            ly_do.append(f"đã rút {p['ngay_rut']}")
+        if ly_do:
+            flag("hoso", f, "consent_id", "phieu_khong_hop_le", "cao", "Ô 2",
+                 f"{cid}: " + "; ".join(ly_do))
 
 def todo2_hoso_chia_tap_ma_tran(L):
     """TODO-2 (Ô 1, Ô 3).
@@ -149,7 +180,39 @@ def todo2_hoso_chia_tap_ma_tran(L):
     b) Ma trận phủ: đếm clip THẬT theo (phu_kien của người, light). Phụ kiện lấy từ nguoi_tham_gia.csv
        qua person_id. Ô nào < muc_tieu.json["muc_tieu_moi_o"] -> flag("hoso", "ma_tran", "kinh|ham", "o_thieu", ...).
     """
-    pass
+    # a1) synthetic không được nằm trong tập test (test phải phản ánh người thật)
+    tap_cua_nguoi = defaultdict(lambda: defaultdict(list))   # person_id -> split -> [file]
+    for r in L["manifest"]:
+        f = r["file"]
+        split = L["chia_tap"].get(f, "")
+        if r["source"] != "real":
+            if split == "test":
+                flag("hoso", f, "split", "synth_trong_test", "cao", "Ô 3",
+                     f"{f} ({r['source']}) nằm trong test")
+            continue
+        tap_cua_nguoi[r["person_id"]][split].append(f)
+    # a2) một người không được có clip ở cả train và test (rò rỉ danh tính)
+    for pid, tap in sorted(tap_cua_nguoi.items()):
+        if tap.get("train") and tap.get("test"):
+            flag("hoso", pid, "split", "ro_ri_nguoi", "cao", "Ô 3",
+                 f"{pid}: {len(tap['train'])} clip train, {len(tap['test'])} clip test "
+                 f"(vd train {tap['train'][0]}, test {tap['test'][0]})")
+    # b) ma trận phủ: đếm clip THẬT theo (phụ kiện của người, light)
+    mt = L["muc_tieu"]
+    can = mt["muc_tieu_moi_o"]
+    dem = Counter()
+    for r in L["manifest"]:
+        if r["source"] != "real":
+            continue
+        nguoi = L["nguoi"].get(r["person_id"])
+        if nguoi:
+            dem[(nguoi["phu_kien"], r["light"])] += 1
+    for pk in mt["hang"]:                     # duyệt đủ mọi ô, kể cả ô 0 clip
+        for light in mt["cot"]:
+            n = dem[(pk, light)]
+            if n < can:
+                flag("hoso", "ma_tran", f"{pk}|{light}", "o_thieu", "tb" if n else "cao", "Ô 1",
+                     f"ô {pk} × {light}: {n} clip thật < mục tiêu {can}")
 
 def todo3_dms_su_kien_vs_frame(L):
     """TODO-3 (DMS). Đối chiếu hai chiều giữa events.csv và nhãn từng frame:
@@ -567,11 +630,14 @@ def tuychon_bai3_vi_tri(L):
 
 # =====================================================================
 def main():
+    import sys
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")   # console Windows (cp1252) không in được tiếng Việt
     ap = argparse.ArgumentParser()
     ap.add_argument("lo"); ap.add_argument("--out", default="report.csv")
     a = ap.parse_args()
     L = nap_lo(a.lo)
-    for fn in (hoso_danh_tinh_co_ban, hoso_thieu_phieu_co_ban, dms_bang_su_kien, oms_bai1_co_ban,
+    for fn in (hoso_danh_tinh_co_ban, dms_bang_su_kien, oms_bai1_co_ban,
                todo1_hoso_phieu, todo2_hoso_chia_tap_ma_tran, todo3_dms_su_kien_vs_frame, todo4_dms_ear,
                todo5_bai3_cau_truc, todo6_bai2_mat_na, todo7_bai4_pose,
                tuychon_danh_tinh_nang_cao, tuychon_dms_mar_kich_ban, tuychon_oms_nang_cao, tuychon_bai3_vi_tri):
