@@ -1,0 +1,7 @@
+nhom_ky_nang,buoi,diem_1_den_3,bang_chung (1 câu),viec_cu_the_truoc_Day24
+"Thu thập (theo yêu cầu, theo lỗi model, dataset công khai)",Day 16,2,"Hiểu cấu trúc manifest, kịch bản thu và cách đối chiếu số sự kiện kỳ vọng trong kich_ban.csv của lô CAB-B01.","Ôn lại cách thiết kế ma trận phủ kịch bản theo lỗi model trong 20 phút."
+Synthetic & domain gap,Day 17–18,2,"Biết phân biệt dữ liệu real và synthetic trong manifest (synthetic không cần phiếu đồng ý và không đưa vào tập test).","Đọc lại ghi chú về domain gap và tỷ lệ pha trộn synthetic khi đánh giá tập test."
+Pipeline & active learning,Day 19,2,"Nắm quy trình QC hai vòng: máy quét toàn bộ gắn cờ trước, người mở ảnh xác nhận lỗi thật/hợp lệ sau.","Xem lại cách gom cờ ưu tiên cao để đưa vào vòng gán nhãn lại (rework)."
+Road elements & SVM,Day 20,2,"Hiểu cách chuẩn hóa quy ước nhãn và đối chiếu chéo giữa bảng thuộc tính với tọa độ hình học.","Ôn lại checklist kiểm tra nhãn đối tượng giao thông và tiêu chí tách lớp."
+Gán nhãn DMS & OMS,Day 21–22,3,"Áp dụng chính xác quy ước nhãn DMS (eye/mouth/head/gaze, ngưỡng 16/30 frame) và phân biệt sai nhãn eye với sai điểm Bài 3 trên cab_1003 và cab_1004.","Mở xem thêm 5 ảnh OMS (mặt nạ dây và pose 17 điểm) cùng bạn kiểm chéo để vững cả hai mảng."
+"Cabin: thu, đồng ý, script QC",Day 23,3,"Hoàn thiện TODO-3, TODO-4 và quy tắc MAR/kịch bản trong src/kiem_cabin.py (đạt 5/5 recall DMS trên CAB-L01, 0 cờ nhầm) và xác nhận 11 issue DMS trên CAB-B01.","Kiểm chéo TODO-5, TODO-7, prompt_ai.md với Đặng Thu Hương và rà lại report cuối sau khi nhóm tích hợp."
