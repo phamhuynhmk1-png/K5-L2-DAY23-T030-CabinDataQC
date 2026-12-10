@@ -1,0 +1,7 @@
+nhom_ky_nang,buoi,diem_1_den_3,bang_chung (1 câu),viec_cu_the_truoc_Day24
+"Thu thập (theo yêu cầu, theo lỗi model, dataset công khai)",Day 16,2,"Nắm manifest và quy trình thu cabin, đối chiếu person_id, scenario, camera, light, source, consent_id trên lô CAB-B01.","Ôn lại cách chọn nguồn dữ liệu theo lỗi model trước khi mở rộng lô."
+Synthetic & domain gap,Day 17–18,2,"Phân biệt clip real/synthetic trong manifest; synthetic không cần phiếu đồng ý và không đưa vào test.","Xem lại domain gap khi trộn synthetic vào tập OMS."
+Pipeline & active learning,Day 19,2,"Hiểu vòng QC hai bước: script gắn cờ trước, người mở ảnh xác nhận sau, và đưa cờ ưu tiên vào rework.","Gom cờ OMS mức cao vào danh sách rework ưu tiên trước Day 24."
+Road elements & SVM,Day 20,2,"Biết chuẩn hóa quy ước nhãn và đối chiếu chéo thuộc tính COCO với hình học (seat, belt, pose).","Ôn lại tiêu chí kiểm nhãn đối tượng OMS trước khi mở rộng."
+Gán nhãn DMS & OMS,Day 21–22,3,"Áp dụng guideline OMS: seat theo so_do_ghe.json, age/belt/child_seat, pose 17 điểm; hiểu can_review của trẻ không phải lỗi.","Mở thêm 5 ảnh OMS (mặt nạ dây + pose) để vững quy ước."
+"Cabin: thu, đồng ý, script QC",Day 23,3,"Viết TODO-6 (mặt nạ dây: thieu_mat_na, mat_na_phu_tay, mat_na_trung) và (+) OMS nâng cao; đạt 100% lỗi OMS bắt buộc + điểm cộng trên CAB-L01, xác nhận 7 cờ cao I-OMS-01…07 trên CAB-B01 (3 ca cờ đúng sửa khác chỗ).","Mở thêm mẫu OMS ngoài cờ (≥8 ảnh) và rà ghe_tre_khong_tre mức thấp trước khi chốt Release."
